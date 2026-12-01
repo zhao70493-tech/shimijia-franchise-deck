@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>食米家拌饭小食堂 · 加盟合作演示</title>
+  <style>
+    @font-face {
+      font-family: "CNLight";
+      src: url("fonts/STXihei.ttf") format("truetype");
+      font-weight: 300;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "CNText";
+      src: url("fonts/SourceHanSansCN-Regular.otf") format("opentype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "CNMed";
+      src: url("fonts/SourceHanSansCN-Medium.otf") format("opentype");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "CNBold";
+      src: url("fonts/SourceHanSansCN-Bold.otf") format("opentype");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "CNSerif";
+      src: url("fonts/cn-serif.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Unb";
+      src: url("fonts/unb300.woff") format("woff");
+      font-weight: 300;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Unb";
+      src: url("fonts/unb800.woff") format("woff");
+      font-weight: 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Geist";
+      src: url("fonts/geist-latin.woff2") format("woff2");
+      font-weight: 400 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "GeistMono";
+      src: url("fonts/GeistMono-latin.woff2") format("woff2");
+      font-weight: 400 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0c0c0d;
+      font-family: "CNText", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      cursor: pointer;
+    }
+    #hud {
+      position: fixed;
+      left: 24px;
+      bottom: 22px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 17, 20, 0.62);
+      backdrop-filter: blur(8px);
+      color: rgba(246, 242, 234, 0.85);
+      font-family: "GeistMono", "CNText", monospace;
+      font-size: 12px;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: auto;
+    }
+    body:hover #hud,
+    #hud:hover {
+      opacity: 1;
+    }
+    #hud button {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: inherit;
+      font: inherit;
+      padding: 2px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    #hud button:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+    #hud select {
+      background: rgba(25, 27, 32, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f6f2ea;
+      font: inherit;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    #ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    #ui .load {
+      position: fixed; inset: 0; display: grid; place-content: center; gap: 14px;
+      background: #0c0c0d; color: #f6f2ea; font-family: "CNText", sans-serif;
+    }
+    #ui .load p { font-size: 16px; letter-spacing: 0.04em; text-align: center; }
+    #ui .load div { width: 260px; height: 4px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
+    #ui .load i { display: block; height: 100%; width: 0%; background: #2b5cff; transition: width 0.15s ease; }
+    #ui .notes {
+      position: fixed; left: 28px; top: 24px; max-width: 520px; padding: 14px 18px; border-radius: 10px;
+      background: rgba(14, 15, 18, 0.78); color: #f6f2ea; font-size: 15px; line-height: 1.5; pointer-events: auto;
+    }
+    #ui .notes .meta { margin-top: 8px; color: #9ea4b0; font-size: 12px; }
+    #ui .help {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      display: grid; grid-template-columns: auto auto; gap: 10px 26px; padding: 24px 30px;
+      border-radius: 14px; background: rgba(16, 17, 20, 0.9); color: #f6f2ea; font-size: 15px; pointer-events: auto;
+    }
+    #ui .over {
+      position: fixed; inset: 0; padding: 48px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+      background: rgba(12, 12, 14, 0.92); overflow: auto; pointer-events: auto; align-content: start;
+    }
+    #ui .over button {
+      text-align: left; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+      background: #17181d; color: #f6f2ea; cursor: pointer; display: grid; gap: 6px;
+    }
+    #ui .over button[aria-current="true"] { border-color: #2b5cff; background: #1c233a; }
+    #ui .over .th b { color: #8da9ff; font-family: "GeistMono", monospace; font-size: 13px; }
+    #ui .toast {
+      position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); padding: 8px 16px;
+      border-radius: 999px; background: rgba(16,17,20,0.8); color: #f6f2ea; font-size: 13px; transition: opacity 0.4s;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div id="ui"></div>
+
+  <div id="hud">
+    <button id="btnPrev" title="上一拍 (←)">←</button>
+    <button id="btnNext" title="下一拍 (Space / →)">→</button>
+    <select id="pageSel" title="跳转页面"></select>
+    <span id="beatInfo">P1 · 1/6</span>
+    <button id="btnAuto" title="自动播放 (A)">自动</button>
+    <button id="btnMute" title="静音 (M)">声效</button>
+  </div>
+
+  <script src="lib/three.min.js"></script>
+  <script src="assets/photos-data.js"></script>
+  <script src="engine/audio.js"></script>
+  <script src="engine/deck-engine.js"></script>
+  <script src="engine/transitions.js"></script>
+
+  <script src="scenes/p01_office.js"></script>
+  <script src="scenes/p02_reasons.js"></script>
+  <script src="scenes/p03_brand.js"></script>
+  <script src="scenes/p04_scale_cal.js"></script>
+  <script src="scenes/p05_dishes.js"></script>
+  <script src="scenes/p06_loop.js"></script>
+  <script src="scenes/p07_stores.js"></script>
+  <script src="scenes/p08_training.js"></script>
+  <script src="scenes/p09_supply.js"></script>
+  <script src="scenes/p10_delivery.js"></script>
+  <script src="scenes/p11_ops.js"></script>
+  <script src="scenes/p12_fees.js"></script>
+  <script src="scenes/p13_futures.js"></script>
+  <script src="scenes/p14_economics.js"></script>
+  <script src="scenes/p15_dominoes.js"></script>
+  <script src="scenes/p16_questions.js"></script>
+
+  <script>
+    (() => {
+      const SCENES = [
+        window.SCENE_P01_OFFICE,
+        window.SCENE_P02_REASONS,
+        window.SCENE_P03_BRAND,
+        window.SCENE_P04_SCALE_CAL,
+        window.SCENE_P05_DISHES,
+        window.SCENE_P06_LOOP,
+        window.SCENE_P07_STORES,
+        window.SCENE_P08_TRAINING,
+        window.SCENE_P09_SUPPLY,
+        window.SCENE_P10_DELIVERY,
+        window.SCENE_P11_OPS,
+        window.SCENE_P12_FEES,
+        window.SCENE_P13_FUTURES,
+        window.SCENE_P14_ECONOMICS,
+        window.SCENE_P15_DOMINOES,
+        window.SCENE_P16_QUESTIONS,
+      ];
+
+      const canvas = document.getElementById("stage");
+      const qs = new URLSearchParams(location.search);
+      const deck = window.LBS_CORE.startDeck({
+        canvas,
+        scenes: SCENES,
+        transitions: window.LBSTransitions,
+        qs,
+        makeAudio: window.LBSMakeAudio,
+      });
+
+      window.__DECK = deck;
+
+      deck.then((d) => {
+        window.__DECK_READY = d;
+        const sel = document.getElementById("pageSel");
+        const beatInfo = document.getElementById("beatInfo");
+        const btnPrev = document.getElementById("btnPrev");
+        const btnNext = document.getElementById("btnNext");
+        const btnAuto = document.getElementById("btnAuto");
+        const btnMute = document.getElementById("btnMute");
+
+        SCENES.forEach((sc, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = `${String(idx + 1).padStart(2, "0")} · ${sc.title}`;
+          sel.appendChild(opt);
+        });
+
+        const syncHud = () => {
+          const info = d.info();
+          sel.value = String(info.index);
+          const nBeats = SCENES[info.index].beats.length;
+          beatInfo.textContent = `P${info.index + 1} · ${info.beat + 1}/${nBeats}`;
+          btnAuto.textContent = d.auto ? "暂停" : "自动";
+          btnMute.textContent = d.muted ? "静音" : "声效";
+        };
+
+        d.on("move", syncHud);
+        d.on("auto", syncHud);
+        d.on("mute", syncHud);
+        syncHud();
+
+        btnPrev.onclick = (e) => { e.stopPropagation(); d.back(); };
+        btnNext.onclick = (e) => { e.stopPropagation(); d.advance(); };
+        sel.onchange = (e) => { e.stopPropagation(); d.jump(Number(e.target.value), 0); };
+        btnAuto.onclick = (e) => { e.stopPropagation(); d.setAuto(!d.auto); };
+        btnMute.onclick = (e) => { e.stopPropagation(); d.mute(); };
+      });
+    })();
+  </script>
+</body>
+</html>
