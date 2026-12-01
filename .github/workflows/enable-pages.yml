@@ -1,0 +1,69 @@
+name: Enable GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/enable-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  enable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Serve the site from main /
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          payload='{"build_type":"legacy","source":{"branch":"main","path":"/"}}'
+          post() {
+            local method="$1"
+            local outfile="$2"
+            curl -sS -o "$outfile" -w "%{http_code}" \
+              -X "$method" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -H "Content-Type: application/json" \
+              "https://api.github.com/repos/$REPO/pages" \
+              -d "$payload"
+          }
+          code=$(post POST /tmp/pages-create.json)
+          echo "create_http=$code"
+          python3 - << 'PY'
+          import json
+          data=json.load(open("/tmp/pages-create.json"))
+          keep={k:data.get(k) for k in ("message","status","html_url","build_type","source","public","documentation_url") if k in data}
+          print(json.dumps(keep, indent=2))
+          PY
+          if [ "$code" = "409" ] || [ "$code" = "422" ]; then
+            code=$(post PUT /tmp/pages-update.json)
+            echo "update_http=$code"
+            python3 - << 'PY'
+          import json
+          data=json.load(open("/tmp/pages-update.json"))
+          if isinstance(data, dict):
+              keep={k:data.get(k) for k in ("message","status","html_url","build_type","source","public","documentation_url") if k in data}
+              print(json.dumps(keep, indent=2) if keep else data)
+          else:
+              print(data)
+          PY
+          fi
+          if [ "$code" != "201" ] && [ "$code" != "204" ] && [ "$code" != "200" ]; then
+            echo "Pages source was not set to main /"
+            exit 1
+          fi
+          echo "GET /repos/$REPO/pages"
+          curl -sS \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$REPO/pages"
+          echo
