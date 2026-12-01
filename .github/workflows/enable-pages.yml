@@ -1,10 +1,8 @@
-name: Enable GitHub Pages
+name: Publish GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/enable-pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -12,58 +10,147 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
-  enable:
+  legacy:
     runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.source.outputs.ready }}
     steps:
-      - name: Serve the site from main /
+      - name: Try branch source main /
+        id: source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-        run: |
-          set -u
-          payload='{"build_type":"legacy","source":{"branch":"main","path":"/"}}'
-          post() {
-            local method="$1"
-            local outfile="$2"
-            curl -sS -o "$outfile" -w "%{http_code}" \
-              -X "$method" \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              -H "X-GitHub-Api-Version: 2022-11-28" \
-              -H "Content-Type: application/json" \
-              "https://api.github.com/repos/$REPO/pages" \
-              -d "$payload"
-          }
-          code=$(post POST /tmp/pages-create.json)
-          echo "create_http=$code"
-          python3 - << 'PY'
-          import json
-          data=json.load(open("/tmp/pages-create.json"))
-          keep={k:data.get(k) for k in ("message","status","html_url","build_type","source","public","documentation_url") if k in data}
-          print(json.dumps(keep, indent=2))
-          PY
-          if [ "$code" = "409" ] || [ "$code" = "422" ]; then
-            code=$(post PUT /tmp/pages-update.json)
-            echo "update_http=$code"
-            python3 - << 'PY'
-          import json
-          data=json.load(open("/tmp/pages-update.json"))
-          if isinstance(data, dict):
-              keep={k:data.get(k) for k in ("message","status","html_url","build_type","source","public","documentation_url") if k in data}
-              print(json.dumps(keep, indent=2) if keep else data)
-          else:
-              print(data)
-          PY
-          fi
-          if [ "$code" != "201" ] && [ "$code" != "204" ] && [ "$code" != "200" ]; then
-            echo "Pages source was not set to main /"
-            exit 1
-          fi
-          echo "GET /repos/$REPO/pages"
-          curl -sS \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/$REPO/pages"
-          echo
+        run: python3 << 'PY'
+import json, os, urllib.request, urllib.error
+repo = os.environ["REPO"]
+token = os.environ["GH_TOKEN"]
+payload = json.dumps({
+    "build_type": "legacy",
+    "source": {"branch": "main", "path": "/"},
+}).encode()
+
+def call(method, data=None):
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/pages",
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+            "User-Agent": "shimijia-pages",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, resp.read().decode()
+    except urllib.error.HTTPError as err:
+        return err.code, err.read().decode()
+
+def summarize(code, body):
+    print(f"http={code}")
+    try:
+        data = json.loads(body) if body else {}
+    except json.JSONDecodeError:
+        print(body[:500])
+        return False
+    if isinstance(data, dict):
+        keep = {k: data.get(k) for k in ("message", "status", "html_url", "build_type", "source", "public") if k in data}
+        print(json.dumps(keep, indent=2))
+        source = data.get("source") or {}
+        return data.get("build_type") == "legacy" and source.get("branch") == "main" and source.get("path") == "/"
+    return code in (200, 201, 204)
+
+code, body = call("GET")
+ready = summarize(code, body) if code == 200 else False
+if not ready:
+    code, body = call("POST", payload)
+    print("create")
+    ready = summarize(code, body)
+if not ready and code in (404, 409, 422):
+    code, body = call("PUT", payload)
+    print("update")
+    ready = code in (200, 204) or summarize(code, body)
+with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+    fh.write(f"ready={'true' if ready else 'false'}\n")
+PY
+
+  deploy:
+    needs: legacy
+    if: needs.legacy.outputs.ready != 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+          include-hidden-files: true
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  confirm:
+    needs: [legacy, deploy]
+    if: always() && needs.legacy.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record Pages settings
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: python3 << 'PY'
+import json, os, urllib.request, urllib.error
+repo = os.environ["REPO"]
+token = os.environ["GH_TOKEN"]
+payload = json.dumps({
+    "build_type": "legacy",
+    "source": {"branch": "main", "path": "/"},
+}).encode()
+
+def call(method, data=None):
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/pages",
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+            "User-Agent": "shimijia-pages",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, resp.read().decode()
+    except urllib.error.HTTPError as err:
+        return err.code, err.read().decode()
+
+code, body = call("GET")
+print(f"get_http={code}")
+if code != 200:
+    code, body = call("PUT", payload)
+    print(f"put_http={code}")
+    print(body[:800])
+    code, body = call("GET")
+    print(f"get_http={code}")
+try:
+    data = json.loads(body) if body else {}
+except json.JSONDecodeError:
+    data = {"raw": body[:800]}
+if isinstance(data, dict):
+    print(json.dumps({k: data.get(k) for k in ("status", "html_url", "build_type", "source", "public", "message")}, indent=2))
+else:
+    print(data)
+source = (data.get("source") or {}) if isinstance(data, dict) else {}
+ok = isinstance(data, dict) and data.get("build_type") == "legacy" and source.get("branch") == "main" and source.get("path") == "/"
+print(f"PAGES_BRANCH_ROOT={'yes' if ok else 'no'}")
+PY
